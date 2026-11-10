@@ -155,6 +155,8 @@ const APPLE_USER_PLUS = {
     'com.wordeth.app.userplus.monthly': 'monthly',
     'com.wordeth.app.userplus.yearly': 'yearly'
 };
+/** The same product ids in Google Play. */
+const GOOGLE_USER_PLUS = APPLE_USER_PLUS;
 router.post('/apple', auth, async (req, res) => {
     try {
         const { verifyTransaction } = require('../services/appleIap');
@@ -221,6 +223,78 @@ router.post('/apple', auth, async (req, res) => {
         res.json({ message: live ? 'User+ is on.' : 'This subscription has ended.', active: live, periodEnd: expiresAt, tokensGranted: granted, access: await getUserAccess(req.user._id) });
     } catch (error) {
         console.error('[Subscriptions] apple:', error);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+/**
+ * User+ bought on Android. Google keeps one purchase token for the life of
+ * the subscription, so the app sends the same token on every open; Google's
+ * answer carries the current period end, and each period's order id brings
+ * the plan's tokens once. Mirrors /apple.
+ */
+router.post('/google', auth, require('../middleware/limits').googlePurchase, async (req, res) => {
+    try {
+        const googleIap = require('../services/googleIap');
+        const GooglePurchase = require('../models/GooglePurchase');
+        const purchaseToken = req.body && req.body.purchaseToken;
+        let v;
+        try {
+            v = await googleIap.verifySubscription(purchaseToken);
+        } catch (e) {
+            const status = e.code === 'NOT_CONFIGURED' || e.code === 'NOT_AUTHORISED' || e.code === 'GOOGLE_UNREACHABLE' ? 503 : 400;
+            return res.status(status).json({ message: e.message || 'That purchase could not be verified.', code: e.code || 'VERIFICATION_FAILED' });
+        }
+        const cycle = GOOGLE_USER_PLUS[v.productId];
+        if (!cycle) return res.status(400).json({ message: 'That product is not a Wordeth plan.', code: 'UNKNOWN_PRODUCT' });
+        const plan = await Plan.findOne({ slug: 'fan-plus', active: true });
+        if (!plan) return res.status(500).json({ message: 'The plan is not set up.' });
+
+        // An upgraded or re-bought subscription points back at the token it replaced.
+        const tokens = [purchaseToken, v.linkedPurchaseToken].filter(Boolean);
+        let sub = await Subscription.findOne({ googlePurchaseToken: { $in: tokens } });
+        if (!sub) sub = await Subscription.findOne({ userId: req.user._id, provider: 'google' });
+        if (sub && String(sub.userId) !== String(req.user._id)) {
+            return res.status(409).json({ message: 'This subscription belongs to another Wordeth account.', code: 'OTHER_ACCOUNT' });
+        }
+        if (!sub) sub = new Subscription({ userId: req.user._id, planId: plan._id, provider: 'google', googlePurchaseToken: purchaseToken });
+        sub.planId = plan._id;
+        sub.billingCycle = cycle;
+        sub.currentPeriodStart = v.startedAt;
+        sub.currentPeriodEnd = v.expiresAt;
+        sub.status = v.live ? 'active' : 'expired';
+        sub.cancelAtPeriodEnd = v.live && !v.willRenew;
+        sub.googlePurchaseToken = purchaseToken;
+        sub.metadata = { ...(sub.metadata || {}), environment: v.environment, productId: v.productId, googleState: v.state };
+        await sub.save();
+
+        const user = await User.findById(req.user._id);
+        if (user && String(user.subscriptionId || '') !== String(sub._id)) {
+            user.subscriptionId = sub._id;
+            await user.save();
+        }
+
+        // Each order id once: the first purchase and every renewal bring the plan's tokens.
+        let granted = 0;
+        if (v.live) {
+            const already = await GooglePurchase.findOne({ orderId: v.orderId }).select('_id');
+            if (!already) {
+                try {
+                    await GooglePurchase.create({
+                        orderId: v.orderId, purchaseToken, userId: req.user._id,
+                        productId: v.productId, tokens: PLAN_TOKEN_GRANTS['fan-plus'] || 0, environment: v.environment
+                    });
+                    await grantTokensForPlan(user, 'fan-plus');
+                    granted = PLAN_TOKEN_GRANTS['fan-plus'] || 0;
+                } catch (e) {
+                    if (!(e && e.code === 11000)) throw e;
+                }
+            }
+        }
+        const { getUserAccess } = require('../services/userAccess');
+        res.json({ message: v.live ? 'User+ is on.' : 'This subscription has ended.', active: v.live, periodEnd: v.expiresAt, tokensGranted: granted, access: await getUserAccess(req.user._id) });
+    } catch (error) {
+        console.error('[Subscriptions] google:', error);
         res.status(500).json({ message: 'Server error' });
     }
 });

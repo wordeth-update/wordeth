@@ -176,8 +176,97 @@ router.post('/apple-purchase', auth, require('../middleware/limits').applePurcha
 });
 
 /**
+ * A token pack bought on Android. The phone sends Google's purchase token
+ * and the product it bought; the server asks Google Play what the token
+ * stands for and credits only what Google confirms. One row per order id,
+ * so a retry or a replay credits nothing twice.
+ */
+router.post('/google-purchase', auth, require('../middleware/limits').googlePurchase, async (req, res) => {
+    const googleIap = require('../services/googleIap');
+    const GooglePurchase = require('../models/GooglePurchase');
+    try {
+        const productId = req.body && req.body.productId;
+        const purchaseToken = req.body && req.body.purchaseToken;
+        const pack = packByProductId(productId);
+        if (!pack) {
+            return res.status(400).json({ message: 'That product is not a token pack.', code: 'UNKNOWN_PRODUCT' });
+        }
+        let verified;
+        try {
+            verified = await googleIap.verifyProduct(productId, purchaseToken);
+        } catch (e) {
+            console.warn('[iap] google verification failed:', e.code || e.message);
+            const status = e.code === 'NOT_CONFIGURED' || e.code === 'NOT_AUTHORISED' || e.code === 'GOOGLE_UNREACHABLE' ? 503 : 400;
+            return res.status(status).json({ message: e.message || 'That purchase could not be verified.', code: e.code || 'VERIFICATION_FAILED' });
+        }
+        if (verified.pending) {
+            return res.status(409).json({ message: 'Google is still completing that purchase. The tokens land once it clears.', code: 'PENDING' });
+        }
+        if (!verified.purchased) {
+            return res.status(400).json({ message: 'Google reports that purchase as cancelled.', code: 'NOT_PURCHASED' });
+        }
+        const { orderId, quantity, environment } = verified;
+        const tokens = pack.tokens * quantity;
+        // Google's answer carries no price, so the website's pack price stands in.
+        const paid = pack.price * quantity;
+        const currency = 'USD';
+
+        // Claim the order first: the unique index makes a replay a no-op.
+        try {
+            await GooglePurchase.create({
+                orderId,
+                purchaseToken,
+                userId: req.user._id,
+                productId,
+                quantity,
+                tokens,
+                environment
+            });
+        } catch (e) {
+            if (e && e.code === 11000) {
+                const user = await User.findById(req.user._id).select('tokenBalance');
+                return res.json({ message: 'Already credited.', alreadyCredited: true, tokens: 0, newBalance: user ? user.tokenBalance || 0 : 0 });
+            }
+            throw e;
+        }
+
+        const user = await User.findById(req.user._id);
+        const balanceBefore = user.tokenBalance || 0;
+        user.tokenBalance = balanceBefore + tokens;
+        await user.save();
+
+        await TokenLedger.create({
+            userId: user._id,
+            type: 'pack_purchase',
+            amount: tokens,
+            balanceBefore,
+            balanceAfter: user.tokenBalance,
+            metadata: { packId: pack.id, price: paid, currency, tokensReceived: tokens, source: 'google', orderId, environment, regionCode: verified.regionCode }
+        });
+        await EventsLedger.create({
+            actorId: user._id,
+            actorType: 'user',
+            eventType: 'token_pack_purchase',
+            resourceType: 'token_pack',
+            amount: paid,
+            description: `Purchased ${tokens} tokens via Google Play`,
+            metadata: { packId: pack.id, tokens, price: paid, currency, source: 'google', environment }
+        });
+
+        try {
+            require('../services/realtime').emitToUser(user._id, 'token-balance', { balance: user.tokenBalance, delta: tokens, reason: 'purchase' });
+        } catch { /* the balance still returns below */ }
+
+        res.json({ message: 'Tokens added.', tokens, newBalance: user.tokenBalance });
+    } catch (error) {
+        console.error('Error crediting Google purchase:', error);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+/**
  * Legacy: credited a pack with no payment at all. Admin-only now; the web
- * buys through Stripe and the app through Apple.
+ * buys through Stripe and the app through Apple or Google.
  */
 router.post('/purchase-pack', auth, async (req, res) => {
     try {

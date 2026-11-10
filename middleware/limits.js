@@ -24,6 +24,7 @@ const DAY = 24 * HOUR;
 module.exports = {
     userLimiter,
     applePurchase: userLimiter(MIN, 20, 'Too many purchase checks. Give it a minute.'),
+    googlePurchase: userLimiter(MIN, 20, 'Too many purchase checks. Give it a minute.'),
     // Ad counters are unauthenticated by nature, so these are keyed by address
     // and sized for a person reading pages, not a script in a loop.
     adImpression: userLimiter(MIN, 60, 'Too many ad events.'),
