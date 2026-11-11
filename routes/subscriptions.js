@@ -157,6 +157,16 @@ const APPLE_USER_PLUS = {
 };
 /** The same product ids in Google Play. */
 const GOOGLE_USER_PLUS = APPLE_USER_PLUS;
+
+/**
+ * `metadata` is a Mongoose Map. Spreading a Map copies its internals (the
+ * parent document among them), not its entries, and the save then fails
+ * with "Cast to Map failed"; this merges the entries themselves.
+ */
+function mergeMetadata(sub, extra) {
+    const current = sub.metadata instanceof Map ? Object.fromEntries(sub.metadata) : (sub.metadata || {});
+    sub.metadata = { ...current, ...extra };
+}
 router.post('/apple', auth, async (req, res) => {
     try {
         const { verifyTransaction } = require('../services/appleIap');
@@ -192,7 +202,7 @@ router.post('/apple', auth, async (req, res) => {
         sub.status = live ? 'active' : 'expired';
         sub.cancelAtPeriodEnd = false;
         sub.appleOriginalTransactionId = original;
-        sub.metadata = { ...(sub.metadata || {}), environment, productId: payload.productId };
+        mergeMetadata(sub, { environment, productId: payload.productId });
         await sub.save();
 
         const user = await User.findById(req.user._id);
@@ -265,7 +275,7 @@ router.post('/google', auth, require('../middleware/limits').googlePurchase, asy
         sub.status = v.live ? 'active' : 'expired';
         sub.cancelAtPeriodEnd = v.live && !v.willRenew;
         sub.googlePurchaseToken = purchaseToken;
-        sub.metadata = { ...(sub.metadata || {}), environment: v.environment, productId: v.productId, googleState: v.state };
+        mergeMetadata(sub, { environment: v.environment, productId: v.productId, googleState: v.state });
         await sub.save();
 
         const user = await User.findById(req.user._id);
