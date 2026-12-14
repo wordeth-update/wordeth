@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How Wordeth works | Wordeth</title>
+    <meta name="description" content="Account types, tokens, User+, cashing out and merch: what each one is and what it does for you.">
+    <link rel="icon" type="image/png" href="images/logo.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/enhanced.css">
+    <link rel="stylesheet" href="css/payouts.css">
+    <link rel="stylesheet" href="css/learn.css">
+    <link rel="stylesheet" href="css/cookie-consent.css">
+    <link rel="stylesheet" href="css/mini-player.css">
+    <link rel="stylesheet" href="css/tournaments.css">
+</head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-logo">
+            <a href="/"><img src="images/logo.png" alt="Wordeth Logo" class="logo"></a>
+        </div>
+        <div class="nav-links">
+            <a href="verses.html">Verses</a>
+            <a href="verses-tournaments.html" class="nav-link-tournament tournament-nav-item" style="display:none;"><i class="fas fa-trophy trophy-icon"></i> Tournaments</a>
+            <a href="lyrics.html">Lyrics</a>
+            <a href="merch.html">Merch</a>
+            <a href="pricing.html">Pricing</a>
+        </div>
+        <div class="search-container">
+            <input type="text" placeholder="Search a song..." class="search-input">
+            <button class="search-button">
+                <img src="assets/mic-icon.svg" alt="Search" class="mic-icon">
+            </button>
+        </div>
+        <div class="nav-auth">
+            <a href="/signin.html" class="nav-signin-btn">Sign In</a>
+        </div>
+        <button class="menu-toggle" id="menuToggle">
+            <span></span><span></span><span></span>
+        </button>
+    </nav>
+
+    <div class="mobile-menu" id="mobileMenu">
+        <div class="mobile-menu-content">
+            <div class="mobile-menu-header">
+                <img src="images/logo.png" alt="Wordeth Logo" class="mobile-logo">
+                <button class="mobile-menu-close" id="mobileMenuClose">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="mobile-menu-links">
+                <a href="verses.html" class="mobile-menu-link"><i class="fas fa-headphones"></i><span>Verses</span></a>
+                <a href="verses-tournaments.html" class="mobile-menu-link tournament-nav-item" style="display:none;"><i class="fas fa-trophy"></i><span>Tournaments</span></a>
+                <a href="lyrics.html" class="mobile-menu-link"><i class="fas fa-music"></i><span>Lyrics</span></a>
+                <a href="merch.html" class="mobile-menu-link"><i class="fas fa-tshirt"></i><span>Merch</span></a>
+                <a href="pricing.html" class="mobile-menu-link"><i class="fas fa-tags"></i><span>Pricing</span></a>
+            </div>
+            <div class="mobile-menu-auth">
+                <a href="/signin.html" class="mobile-signin-btn"><i class="fas fa-user"></i><span>Sign In</span></a>
+            </div>
+        </div>
+    </div>
+
+    <main>
+    <div class="payouts-page learn-page">
+        <p class="eyebrow">How Wordeth works</p>
+        <h1>Accounts, tokens and User+.</h1>
+        <p class="lede">What each one is, what it does for you, and where it comes from. Nothing is bought inside the app: everything here is bought on this website and belongs to your account, on the web and on your phone alike.</p>
+
+        <div class="steps">
+            <section class="step">
+                <div class="step-head"><span class="step-num"><i class="fas fa-users"></i></span><h2>Account types</h2></div>
+                <p><strong>Fan.</strong> Everyone starts here, free. Join rooms, search lyrics, follow people, tip hosts, buy merch.</p>
+                <p><strong>Artist.</strong> You make music. Enter tournaments, keep replays, earn from your rooms.</p>
+                <p><strong>Designer.</strong> You make merch. Submit designs for the shop and earn on sales.</p>
+                <p><strong>Creator.</strong> You host. Rooms, replays, a following.</p>
+                <p class="fine">Becoming an artist, designer or creator is a free upgrade from your profile. Your account keeps everything a fan has.</p>
+            </section>
+
+            <section class="step">
+                <div class="step-head"><span class="step-num"><i class="fas fa-coins"></i></span><h2>Tokens</h2></div>
+                <p>Tokens are the coin of the rooms. They are spent inside Wordeth: tipping a host, entering a room that charges at the door, unlocking replays and clips.</p>
+                <p>Packs start at 25 tokens for $1.99 and get cheaper per token as they grow, up to 800 for $49.99. Bought here, they land on your account within a minute and show in the app.</p>
+                <p>Every token a fan spends on you is credited to you as earnings. Hosts keep every token paid at their door.</p>
+                <p class="fine">Tokens you buy are for spending; they cannot be refunded or cashed out. Only tokens other people spend on you can be paid out.</p>
+            </section>
+
+            <section class="step">
+                <div class="step-head"><span class="step-num"><i class="fas fa-star"></i></span><h2>User+</h2></div>
+                <p>User+ is the paid-room pass: $3.99 a month, or $39 a year. It opens rooms that charge at the door, and lets you charge at your own.</p>
+                <p>It comes with 50 tokens, and 50 more with each monthly renewal. Cancel any time from your subscription page and keep the plan until the period ends.</p>
+                <p class="fine">Without it, eight active hours in the app earn a Wildcard: one free three-minute peek into a paid room.</p>
+            </section>
+
+            <section class="step">
+                <div class="step-head"><span class="step-num"><i class="fas fa-money-bill-wave"></i></span><h2>Cashing out</h2></div>
+                <p>Creators can ask for their earned tokens as money: 3¢ a token, from $25, reviewed by Wordeth and sent as a Stripe transfer to your bank. Stripe handles identity, bank details and tax forms on its own pages.</p>
+                <p>The request can start from the app and is completed on <a href="payouts.html">your payouts page</a>.</p>
+            </section>
+
+            <section class="step">
+                <div class="step-head"><span class="step-num"><i class="fas fa-tshirt"></i></span><h2>Merch</h2></div>
+                <p>Design a shirt, hoodie or hat from any lyric, in the app or on the site. Submit it and our merch team checks it for print accuracy and anything the fabric cannot take.</p>
+                <p>You hear back by notification and email. Approved designs go to the shop; designers earn on every sale.</p>
+            </section>
+        </div>
+
+        <div class="learn-cta">
+            <a class="btn" href="market.html">Open the market</a>
+            <p class="fine">Tokens, User+, your earnings and merch, in one place. Sign in with the same account you use in the app.</p>
+        </div>
+    </div>
+    </main>
+    <script src="js/tournament-nav.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/nav-auth.js?v=20260904"></script>
+    <script src="js/main.js"></script>
+    <script src="js/cookie-consent.js"></script>
+        <footer class="site-footer">
+          <div class="footer-inner">
+              <div class="footer-top-row">
+                  <a href="/" class="footer-logo-link"><img src="images/logo.png" alt="Wordeth"></a>
+                  <nav class="footer-nav">
+                      <div class="footer-group">
+                          <button class="footer-heading" aria-expanded="false">Explore <i class="fas fa-chevron-down"></i></button>
+                          <div class="footer-links">
+                              <a href="/verses.html">Verses</a>
+                              <a href="/lyrics.html">Lyrics</a>
+                              <a href="/merch.html">Merch</a>
+                              <a href="/pricing.html">Pricing</a>
+                          </div>
+                      </div>
+                      <div class="footer-group">
+                          <button class="footer-heading" aria-expanded="false">Account <i class="fas fa-chevron-down"></i></button>
+                          <div class="footer-links">
+                              <a href="/signin.html">Sign In</a>
+                              <a href="/signup.html">Sign Up</a>
+                              <a href="/profile.html">Profile</a>
+                              <a href="/creator-register.html">Creator Hub</a>
+                          </div>
+                      </div>
+                      <div class="footer-group">
+                          <button class="footer-heading" aria-expanded="false">Legal <i class="fas fa-chevron-down"></i></button>
+                          <div class="footer-links">
+                              <a href="/terms.html">Terms</a>
+                              <a href="/privacy.html">Privacy</a>
+                              <a href="/ad-admin.html">Advertise</a>
+                          </div>
+                      </div>
+                  </nav>
+                  <div class="footer-social">
+                      <a href="javascript:void(0)" aria-label="Twitter"><i class="fab fa-twitter"></i></a>
+                      <a href="javascript:void(0)" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+                      <a href="javascript:void(0)" aria-label="Facebook"><i class="fab fa-facebook-f"></i></a>
+                      <a href="javascript:void(0)" aria-label="Spotify"><i class="fab fa-spotify"></i></a>
+                  </div>
+              </div>
+              <div class="footer-bottom-row">
+                  <span>&copy; 2025 Wordeth</span>
+                  <a href="#" data-consent-revoke>Cookie Preferences</a>
+              </div>
+          </div>
+      </footer>
+    <script src="js/verse-mini-player.js"></script>
+    <script src="js/spa-router.js"></script>
+</body>
+</html>

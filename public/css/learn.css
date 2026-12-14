@@ -1,0 +1,14 @@
+/* The learning page and the market: content cards in the payouts layout. */
+.learn-page .step p { margin: 0 0 0.6rem; }
+.learn-page .step p:last-child { margin-bottom: 0; }
+.learn-page .step-num { display: inline-flex; align-items: center; justify-content: center; }
+.learn-cta { text-align: center; margin-top: 2rem; }
+.learn-cta .btn { display: inline-block; text-decoration: none; }
+.learn-cta .fine { margin-top: 0.75rem; }
+.market-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.market-card { display: block; text-decoration: none; color: inherit; transition: transform 0.15s ease, border-color 0.15s ease; }
+.market-card:hover, .market-card:focus-visible { transform: translateY(-2px); border-color: #7ED6F7; }
+.market-card .step-num { display: inline-flex; align-items: center; justify-content: center; }
+.market-card p { margin: 0 0 0.75rem; }
+.market-go { color: #7ED6F7; font-weight: 600; font-size: 0.9rem; }
+.market-go i { margin-left: 0.3rem; }

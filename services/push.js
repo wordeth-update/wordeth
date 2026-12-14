@@ -30,6 +30,8 @@ function describe(n) {
         case 'room_nudge_5min': return { title: 'Starting in 5 minutes', body: room };
         case 'room_nudge_start': return { title: 'Starting now', body: room };
         case 'wildcard_peek_available': return { title: 'Your Wildcard is ready', body: 'Peek into any paid room' };
+        case 'merch_approved': return { title: 'Your design is approved', body: n.text || 'The merch team approved it.' };
+        case 'merch_declined': return { title: 'Your design needs a change', body: n.text || 'The merch team sent it back with a note.' };
         default: return null;
     }
 }
@@ -66,7 +68,7 @@ async function pushNotification(notification) {
     if (tokens.length === 0) return;
     const dead = await sendToTokens(tokens, {
         ...text,
-        data: { type: notification.type, roomId: notification.roomId || null, notificationId: String(notification._id) },
+        data: { type: notification.type, roomId: notification.roomId || null, refId: notification.refId || null, notificationId: String(notification._id) },
     });
     if (dead.length > 0) {
         await User.updateOne({ _id: notification.userId }, { $pull: { pushTokens: { token: { $in: dead } } } });

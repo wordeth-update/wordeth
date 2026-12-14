@@ -72,6 +72,7 @@
                 <li data-tab="create-ad"><i class="fas fa-plus-circle"></i> Create Ad</li>
                 <li data-tab="apliiq-products"><i class="fas fa-shirt"></i> Apliiq Products</li>
                 <li data-tab="warehouse-issues"><i class="fas fa-triangle-exclamation"></i> Warehouse Issues</li>
+                <li data-tab="merch-submissions"><i class="fas fa-paint-brush"></i> Merch Designs <span id="merchCount" class="badge">0</span></li>
                 <li data-tab="payouts"><i class="fas fa-money-bill-wave"></i> Payouts <span id="payoutCount" class="badge">0</span></li>
                 <li data-tab="reports"><i class="fas fa-flag"></i> Reports <span id="reportCount" class="badge">0</span></li>
                 <li data-tab="settings"><i class="fas fa-cog"></i> Settings</li>
@@ -383,6 +384,18 @@
                 <div id="reportList" class="list"></div>
             </section>
 
+            <section id="merch-submissions-tab" class="tab-content">
+                <h2>Merch designs</h2>
+                <p style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:1rem;">Designs people made in the app and sent to the merch team. Check the artwork for print accuracy and anything the fabric cannot take, then approve or decline. The designer is told by push notification, in the app, and by email; your note goes with it.</p>
+                <div class="filter-tabs" id="merchFilters">
+                    <button class="filter-tab active" data-admin-action="merch-subs" data-status="submitted">Waiting</button>
+                    <button class="filter-tab" data-admin-action="merch-subs" data-status="approved">Approved</button>
+                    <button class="filter-tab" data-admin-action="merch-subs" data-status="declined">Declined</button>
+                </div>
+                <p id="merchStatus" role="status" aria-live="polite" style="display:none; margin:0.75rem 0; font-weight:600;"></p>
+                <div id="merchList" class="list"></div>
+            </section>
+
             <section id="payouts-tab" class="tab-content">
                 <h2>Creator payouts</h2>
                 <p style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:1rem;">A creator asked for their token earnings as money. Paying sends a Stripe transfer from Wordeth's Stripe balance to their connected account; Stripe pays their bank from there. Declining puts the tokens back in their earnings.</p>
@@ -461,7 +474,7 @@
     <script src="js/utils.js"></script>
     <script src="js/config.js"></script>
     <!-- The number changes with the script, so a browser never pairs this page with an older copy it kept. -->
-    <script src="js/ad-admin.js?v=20261002d"></script>
+    <script src="js/ad-admin.js?v=20261214a"></script>
     <script src="js/cookie-consent.js"></script>
 </body>
 </html>

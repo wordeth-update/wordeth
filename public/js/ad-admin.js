@@ -163,6 +163,9 @@ class AdAdmin {
             case 'warehouse-issues':
                 this.loadWarehouseIssues();
                 break;
+            case 'merch-submissions':
+                this.loadMerchSubmissions('submitted');
+                break;
             case 'payouts':
                 this.loadPayouts('requested');
                 break;
@@ -885,6 +888,79 @@ class AdAdmin {
         }
     }
 
+    /** Designs sent to the merch team, by status. */
+    async loadMerchSubmissions(status, button) {
+        const list = document.getElementById('merchList');
+        if (!list) return;
+        if (button) {
+            document.querySelectorAll('#merchFilters .filter-tab').forEach((b) => b.classList.toggle('active', b === button));
+        }
+        list.innerHTML = '<p style="color:var(--text-secondary);">Loading…</p>';
+        try {
+            const res = await fetch(apiUrl('/api/merch/admin/submissions?status=' + encodeURIComponent(status || 'submitted')), {
+                headers: { 'Authorization': `Bearer ${this.token}` }
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || 'Could not load designs');
+            const rows = data.submissions || [];
+            const count = document.getElementById('merchCount');
+            if (count && status === 'submitted') count.textContent = String(rows.length);
+            if (rows.length === 0) { list.innerHTML = '<p style="color:var(--text-secondary);">Nothing here.</p>'; return; }
+            list.innerHTML = rows.map((d) => {
+                const who = d.user ? `${escapeHtml(d.user.name || '')} &lt;${escapeHtml(d.user.email || '')}&gt;` : 'Unknown account';
+                const when = d.submittedAt ? new Date(d.submittedAt).toLocaleString() : '';
+                const open = d.status === 'submitted';
+                const preview = d.previewUrl ? `<a href="${escapeHtml(d.previewUrl)}" target="_blank" rel="noopener"><img src="${escapeHtml(d.previewUrl)}" alt="Design preview" style="width:96px;height:96px;object-fit:contain;background:#0A0712;border-radius:8px;margin-right:1rem;"></a>` : '';
+                const lyric = d.lyricsSnippet ? `<div style="font-style:italic;">“${escapeHtml(d.lyricsSnippet)}”</div>` : '';
+                const notes = d.notes ? `<div><strong>Designer's note:</strong> ${escapeHtml(d.notes)}</div>` : '';
+                const decision = d.decisionNote ? `<div><strong>Our note:</strong> ${escapeHtml(d.decisionNote)}</div>` : '';
+                return `
+                    <div class="list-item" style="align-items:flex-start;">
+                        <div style="display:flex; align-items:flex-start;">
+                            ${preview}
+                            <div>
+                                <strong>${escapeHtml(d.title || 'Untitled design')}</strong> — ${escapeHtml(d.productName)} · ${escapeHtml(d.color)} · ${escapeHtml(d.size)} × ${Number(d.quantity || 1)}
+                                <div style="color:var(--text-secondary); font-size:0.82rem;">${who}${when ? ` · sent ${when}` : ''}${d.artistName ? ` · ${escapeHtml(d.artistName)}` : ''}${d.songTitle ? ` · ${escapeHtml(d.songTitle)}` : ''}${d.templateId ? ' · from a gallery design' : ''}</div>
+                                <div style="color:var(--text-secondary); font-size:0.85rem; margin-top:0.35rem;">${lyric}${notes}${decision}</div>
+                            </div>
+                        </div>
+                        ${open ? `<div class="list-actions">
+                            <button class="action-btn" data-admin-action="approve-merch" data-id="${d.id}">Approve</button>
+                            <button class="action-btn btn-danger" data-admin-action="decline-merch" data-id="${d.id}">Decline</button>
+                        </div>` : ''}
+                    </div>`;
+            }).join('');
+        } catch (error) {
+            list.innerHTML = `<p style="color:#f85149;">${escapeHtml(error.message)}</p>`;
+        }
+    }
+
+    /** Approve or decline a design; the designer sees the note. */
+    async decideMerch(id, action) {
+        const status = document.getElementById('merchStatus');
+        const say = (text, ok) => { status.textContent = text; status.style.color = ok ? '#3EB489' : '#f85149'; status.style.display = 'block'; };
+        const note = window.prompt(action === 'decline'
+            ? 'Tell the designer what needs to change (they will see this):'
+            : 'A note for the designer (optional):', '');
+        if (note === null) return;
+        if (action === 'decline' && !note.trim()) { say('A declined design needs a note.', false); return; }
+        document.querySelectorAll(`[data-id="${id}"][data-admin-action$="-merch"]`).forEach((b) => { b.disabled = true; });
+        try {
+            const res = await fetch(apiUrl(`/api/merch/admin/submissions/${id}/${action}`), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${this.token}` },
+                body: JSON.stringify({ note })
+            });
+            let data = {};
+            try { data = await res.json(); } catch (parseError) { data = {}; }
+            say(res.ok ? data.message : (data.message || `The server refused that (${res.status}).`), res.ok);
+        } catch (error) {
+            say('That did not get through. Check the connection and try again.', false);
+        }
+        const active = document.querySelector('#merchFilters .filter-tab.active');
+        this.loadMerchSubmissions(active ? active.dataset.status : 'submitted');
+    }
+
     /** Payout requests by status. */
     async loadPayouts(status, button) {
         const list = document.getElementById('payoutList');
@@ -1243,6 +1319,9 @@ document.addEventListener('click', (e) => {
         case 'resume-ad': adAdmin.setAdStatus(id, 'active'); break;
         case 'edit-ad': adAdmin.editAd(id); break;
         case 'delete-ad': adAdmin.deleteAd(id); break;
+        case 'merch-subs': adAdmin.loadMerchSubmissions(button.dataset.status, button); break;
+        case 'approve-merch': adAdmin.decideMerch(id, 'approve'); break;
+        case 'decline-merch': adAdmin.decideMerch(id, 'decline'); break;
         case 'payouts': adAdmin.loadPayouts(button.dataset.status, button); break;
         case 'pay-payout': adAdmin.decidePayout(id, 'pay'); break;
         case 'reject-payout': adAdmin.decidePayout(id, 'reject'); break;

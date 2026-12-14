@@ -73,10 +73,18 @@ router.post('/press/notify', auth, async (req, res) => {
 
 const DESIGN_VIEWS = ['frontDesign', 'backDesign', 'leftDesign', 'rightDesign'];
 const MAX_VIEW_CHARS = 400000;
-/** Save a design, before or after the press opens. The preview goes to storage; the views stay as JSON. */
+const DESIGN_FIELDS = 'product color size quantity templateId artistName previewUrl title notes songTitle lyricsSnippet status submittedAt decidedAt decisionNote createdAt';
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/**
+ * Save a design, as a draft or straight to the merch team (`submit: true`).
+ * The preview goes to storage; the views stay as JSON. Nothing is charged:
+ * the team checks the artwork for print accuracy and fabric limits and
+ * answers by notification and email.
+ */
 router.post('/designs', auth, async (req, res) => {
     try {
-        const { product, color, size, templateId, artistName, designPreview } = req.body || {};
+        const { product, color, size, templateId, artistName, designPreview, submit } = req.body || {};
         if (!PRODUCT_CATALOG[product]) return res.status(400).json({ success: false, message: 'Invalid product type' });
         if (!VALID_COLORS.includes(color)) return res.status(400).json({ success: false, message: 'Invalid color' });
         const views = {};
@@ -87,32 +95,127 @@ router.post('/designs', auth, async (req, res) => {
             views[v] = val;
         }
         if (Object.keys(views).length === 0) return res.status(400).json({ success: false, message: 'Put something on it first.' });
+        const quantity = Math.min(50, Math.max(1, parseInt(req.body.quantity, 10) || 1));
         let previewUrl = '';
         const m = typeof designPreview === 'string' && designPreview.length < 3 * 1024 * 1024 ? /^data:(image\/(png|jpeg|webp));base64,(.+)$/.exec(designPreview) : null;
         if (m) {
             const key = `designs/${req.user._id}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${m[2] === 'jpeg' ? 'jpg' : m[2]}`;
             try { previewUrl = (await fileStorage.uploadBytes(key, Buffer.from(m[3], 'base64'), m[1])).url; } catch (e) { previewUrl = ''; }
         }
+        const submitted = submit === true || submit === 'true';
         const d = await MerchDesign.create({
-            userId: req.user._id, product, color, size: typeof size === 'string' ? size.slice(0, 8) : 'M',
+            userId: req.user._id, product, color, size: typeof size === 'string' ? size.slice(0, 8) : 'M', quantity,
             templateId: typeof templateId === 'string' ? templateId.slice(0, 64) : null,
             artistName: typeof artistName === 'string' ? artistName.slice(0, 100) : null,
+            title: str(req.body.title, 120), notes: str(req.body.notes, 1000),
+            songTitle: str(req.body.songTitle, 150), lyricsSnippet: str(req.body.lyricsSnippet, 300),
+            status: submitted ? 'submitted' : 'draft', submittedAt: submitted ? new Date() : null,
             ...views, previewUrl,
         });
         const count = await MerchDesign.countDocuments({ userId: req.user._id });
-        res.status(201).json({ success: true, data: { id: String(d._id), previewUrl, saved: count } });
+        res.status(201).json({ success: true, data: { id: String(d._id), previewUrl, saved: count, status: d.status } });
     } catch (e) {
         console.error('[Merch] save design:', e.message);
         res.status(500).json({ success: false, message: 'Could not save the design. Try again.' });
     }
 });
+/** A draft (or a declined design, after changes elsewhere) goes to the merch team. */
+router.post('/designs/:id/submit', auth, async (req, res) => {
+    try {
+        const d = await MerchDesign.findOneAndUpdate(
+            { _id: req.params.id, userId: req.user._id, status: { $in: ['draft', 'declined'] } },
+            { $set: { status: 'submitted', submittedAt: new Date(), decidedAt: null, decisionNote: '', notes: str(req.body?.notes, 1000) || undefined } },
+            { new: true }
+        ).select(DESIGN_FIELDS).lean();
+        if (!d) return res.status(404).json({ success: false, message: 'No design of yours is waiting to be submitted with that id.' });
+        res.json({ success: true, data: { ...d, _id: String(d._id) } });
+    } catch (e) { res.status(500).json({ success: false, message: 'Could not submit the design. Try again.' }); }
+});
 router.get('/designs', auth, async (req, res) => {
     try {
         const list = await MerchDesign.find({ userId: req.user._id }).sort({ createdAt: -1 }).limit(100)
-            .select('product color size templateId artistName previewUrl createdAt').lean();
+            .select(DESIGN_FIELDS).lean();
         res.json({ success: true, data: list.map((d) => ({ ...d, _id: String(d._id) })) });
     } catch (e) { res.status(500).json({ success: false, message: 'Could not load your designs.' }); }
 });
+
+// ── Merch team: submissions ────────────────────────────────────────────
+// The w-admin page signs in with the advertiser token, so these use that
+// guard, like payouts and reports.
+const { authenticateAdvertiser, requireAdmin } = require('./ads');
+const Notification = require('../models/Notification');
+const mailer = require('../services/mailer');
+
+router.get('/admin/submissions', authenticateAdvertiser, requireAdmin, async (req, res) => {
+    try {
+        const status = ['submitted', 'approved', 'declined'].includes(req.query.status) ? req.query.status : 'submitted';
+        const list = await MerchDesign.find({ status }).sort(status === 'submitted' ? { submittedAt: 1 } : { decidedAt: -1 }).limit(200)
+            .select(DESIGN_FIELDS + ' userId decidedBy').populate('userId', 'name email accountType').lean();
+        res.json({
+            submissions: list.map((d) => ({
+                id: String(d._id), product: d.product, productName: (PRODUCT_CATALOG[d.product] || {}).name || d.product,
+                color: d.color, size: d.size, quantity: d.quantity, title: d.title, notes: d.notes,
+                songTitle: d.songTitle, lyricsSnippet: d.lyricsSnippet, artistName: d.artistName, templateId: d.templateId,
+                previewUrl: d.previewUrl, status: d.status, submittedAt: d.submittedAt, decidedAt: d.decidedAt,
+                decidedBy: d.decidedBy, decisionNote: d.decisionNote,
+                user: d.userId ? { id: String(d.userId._id), name: d.userId.name, email: d.userId.email, accountType: d.userId.accountType } : null,
+            }))
+        });
+    } catch (error) {
+        console.error('[Merch] admin submissions:', error);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+/** The full artwork of one submission, for a closer look than the preview. */
+router.get('/admin/submissions/:id', authenticateAdvertiser, requireAdmin, async (req, res) => {
+    try {
+        const d = await MerchDesign.findById(req.params.id).lean();
+        if (!d) return res.status(404).json({ message: 'No design with that id.' });
+        res.json({ submission: { ...d, id: String(d._id), userId: String(d.userId) } });
+    } catch (error) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+/** Approve or decline, once; the designer hears by push, in the app, and by email. */
+async function decideSubmission(req, res, decision) {
+    try {
+        const note = str(req.body?.note, 500);
+        if (decision === 'declined' && !note) return res.status(400).json({ message: 'Tell the designer why; they will see the note.' });
+        const d = await MerchDesign.findOneAndUpdate(
+            { _id: req.params.id, status: 'submitted' },
+            { $set: { status: decision, decidedAt: new Date(), decidedBy: String(req.advertiserId || 'admin'), decisionNote: note } },
+            { new: true }
+        );
+        if (!d) return res.status(404).json({ message: 'No submitted design with that id.' });
+        const what = d.title || `${(PRODUCT_CATALOG[d.product] || {}).name || d.product} design`;
+        const approved = decision === 'approved';
+        const text = approved
+            ? `"${what}" is approved.${note ? ' ' + note : ''}`
+            : `"${what}" needs a change: ${note}`;
+        try {
+            await Notification.create({ userId: d.userId, type: approved ? 'merch_approved' : 'merch_declined', fromUserId: d.userId, fromUserName: 'Wordeth', text, refId: String(d._id) });
+        } catch (e) { console.error('[Merch] decision notification:', e.message); }
+        if (mailer.configured()) {
+            const who = await User.findById(d.userId).select('name email').lean();
+            if (who && who.email) {
+                Promise.resolve(mailer.send({
+                    to: who.email,
+                    subject: approved ? `Your design is approved: ${what}` : `Your design needs a change: ${what}`,
+                    text: `Hi ${who.name || ''},\n\n${text}\n\n${approved ? 'It is in line for the press. You will hear from us again when it moves.' : 'Open it in the app, make the change, and submit it again.'}\n\n— The Wordeth merch team`,
+                })).catch(() => {});
+            }
+        }
+        res.json({ message: approved ? 'Approved. The designer has been told.' : 'Declined. The designer has your note.' });
+    } catch (error) {
+        console.error('[Merch] decide submission:', error);
+        res.status(500).json({ message: 'Server error' });
+    }
+}
+router.post('/admin/submissions/:id/approve', authenticateAdvertiser, requireAdmin, (req, res) => decideSubmission(req, res, 'approved'));
+router.post('/admin/submissions/:id/decline', authenticateAdvertiser, requireAdmin, (req, res) => decideSubmission(req, res, 'declined'));
+
 
 router.post('/orders', auth, async (req, res) => {
     try {
