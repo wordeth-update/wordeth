@@ -131,6 +131,14 @@ router.post('/designs/:id/submit', auth, async (req, res) => {
         res.json({ success: true, data: { ...d, _id: String(d._id) } });
     } catch (e) { res.status(500).json({ success: false, message: 'Could not submit the design. Try again.' }); }
 });
+/** One of mine, with the artwork, to open in the designer again. */
+router.get('/designs/:id', auth, async (req, res) => {
+    try {
+        const d = await MerchDesign.findOne({ _id: req.params.id, userId: req.user._id }).select(DESIGN_FIELDS + ' frontDesign backDesign leftDesign rightDesign').lean();
+        if (!d) return res.status(404).json({ success: false, message: 'No design of yours with that id.' });
+        res.json({ success: true, data: { ...d, _id: String(d._id) } });
+    } catch (e) { res.status(500).json({ success: false, message: 'Could not load the design.' }); }
+});
 router.get('/designs', auth, async (req, res) => {
     try {
         const list = await MerchDesign.find({ userId: req.user._id }).sort({ createdAt: -1 }).limit(100)
